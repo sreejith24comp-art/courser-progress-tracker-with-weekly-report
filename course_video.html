@@ -1,0 +1,213 @@
+{% extends 'base.html' %}
+
+{% block title %}Course: {{ course.name }}{% endblock %}
+
+{% block content %}
+<header class="mb-8 border-b-2 border-primary-purple pb-2 flex justify-between items-center">
+    <h1 class="text-4xl font-extrabold text-primary-purple uppercase tracking-wider">{{ course.name }}</h1>
+    <p class="text-xl font-semibold text-gray-600">Current Progress: <span id="current-progress-display" class="text-accent-blue">{{ progress }}%</span></p>
+</header>
+
+<div class="card p-6 flex flex-col lg:flex-row gap-8">
+    
+    <div class="lg:w-2/3 w-full">
+        <h2 class="text-2xl font-bold text-gray-800 mb-4">Course Content: Video Lesson</h2>
+        
+        <div id="player" class="aspect-video w-full rounded-xl overflow-hidden shadow-2xl bg-gray-900 flex items-center justify-center">
+            <p id="player-status" class="text-white font-semibold">Loading video player...</p>
+        </div>
+
+        <p class="text-sm text-gray-500 mt-4 p-4 bg-gray-50 rounded-lg">
+            **Note:** Your progress is automatically updated every few seconds based on the percentage of the video you watch.
+            Watching the entire video will set your course progress to 100%.
+        </p>
+    </div>
+
+    <div class="lg:w-1/3 w-full space-y-6">
+        <div class="card p-4">
+            <h3 class="text-xl font-bold text-primary-purple mb-2">Course Details</h3>
+            <p class="text-gray-700 font-medium">{{ course.description }}</p>
+            <p class="text-sm text-gray-500 mt-2">Duration: <span class="font-semibold">{{ course.duration }}</span></p>
+        </div>
+
+        <div class="card p-4">
+            <h3 class="text-xl font-bold text-primary-purple mb-2">Progress Bar</h3>
+            
+            <form method="POST" action="{{ url_for('update_progress', course_id=course.id) }}" class="space-y-4">
+                <label for="progress-{{ course.id }}" class="block text-sm font-medium text-gray-700"></label>
+                <input type="range" id="progress-range-{{ course.id }}" name="progress" 
+                       value="{{ progress }}" min="0" max="100" step="5" required
+                       oninput="document.getElementById('manual-progress-value').innerText = this.value + '%'"
+                       class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer range-lg accent-primary-purple">
+                <p class="text-center font-bold text-xl text-primary-purple" id="manual-progress-value">{{ progress }}%</p>
+
+                <button type="submit"
+                        class="w-full px-4 py-2 bg-primary-purple text-white font-semibold rounded-lg hover:bg-secondary-purple transition shadow-md">
+                    Save Manual Progress
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% if suggestions %}
+<div class="mt-8">
+    <h2 class="text-3xl font-bold text-primary-purple mb-4">Suggested Next Courses</h2>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {% for suggestion in suggestions %}
+        <div class="card p-4 bg-purple-50 hover:shadow-xl transition flex flex-col justify-between">
+            <div>
+                <h3 class="text-lg font-bold text-gray-800 mb-1">{{ suggestion.name }}</h3>
+                <p class="text-sm text-gray-600 mb-2">{{ suggestion.description }}</p>
+            </div>
+            <a href="{{ url_for('enroll', course_id=suggestion.id) }}" 
+               onclick="event.preventDefault(); document.getElementById('enroll-form-{{ suggestion.id }}').submit();"
+               class="mt-3 w-full text-center px-4 py-2 bg-purple-600 text-white font-semibold rounded-lg hover:bg-purple-700 transition shadow-md">
+                Add to My Courses
+            </a>
+            <form id="enroll-form-{{ suggestion.id }}" method="POST" action="{{ url_for('enroll', course_id=suggestion.id) }}" class="hidden"></form>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+<script>
+    // 1. Load the YouTube IFrame Player API code asynchronously.
+    // This function will be called by the API code itself once it's loaded.
+    var tag = document.createElement('script');
+    tag.src = "https://www.youtube.com/iframe_api";
+    var firstScriptTag = document.getElementsByTagName('script')[0];
+    firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
+
+    var player;
+    var currentProgress = {{ progress }};
+    const courseId = {{ course.id }};
+    const updateUrl = "{{ url_for('update_progress', course_id=course.id) }}";
+    const playerStatusElement = document.getElementById('player-status');
+    var videoDuration = 0;
+    var progressInterval;
+
+    // 2. The API calls this function when the player framework is ready.
+    window.onYouTubeIframeAPIReady = function() {
+        console.log("YouTube IFrame API Ready.");
+        playerStatusElement.innerText = "Initializing player...";
+
+        // 3. Create the player object
+        player = new YT.Player('player', {
+            videoId: '{{ video_id }}',
+            playerVars: {
+                'autoplay': 0,
+                'rel': 0,
+                'modestbranding': 1,
+                // Ensure origin is set to prevent security errors in some environments
+                'origin': window.location.origin 
+            },
+            events: {
+                'onReady': onPlayerReady,
+                'onStateChange': onPlayerStateChange,
+                'onError': onPlayerError // New error handler
+            }
+        });
+    }
+
+
+    function onPlayerReady(event) {
+        // Hide the loading status once the player is ready to display the video.
+        playerStatusElement.style.display = 'none';
+        console.log("YouTube Player is Ready.");
+    }
+
+    function onPlayerError(event) {
+        // Handle common errors
+        let errorMessage = "An unknown video error occurred.";
+        switch (event.data) {
+            case 2:
+                errorMessage = "Invalid video ID (Check app.py MOCK_VIDEO_IDS).";
+                break;
+            case 5:
+                errorMessage = "The requested content cannot be played in an HTML5 player.";
+                break;
+            case 100:
+                errorMessage = "Video not found or is private.";
+                break;
+            case 101:
+            case 150:
+                errorMessage = "Video owner has restricted playback in embedded players.";
+                break;
+        }
+        playerStatusElement.style.display = 'block';
+        playerStatusElement.classList.add('text-red-400');
+        playerStatusElement.innerText = `Error: ${errorMessage}`;
+        console.error("YouTube Player Error:", event.data, errorMessage);
+    }
+    
+    function onPlayerStateChange(event) {
+        if (event.data == YT.PlayerState.PLAYING) {
+            videoDuration = player.getDuration();
+            console.log("Video started. Duration:", videoDuration, "seconds.");
+            // Start checking progress every 5 seconds
+            progressInterval = setInterval(checkProgress, 5000); 
+        } else {
+            // Stop checking when paused, ended, or buffered
+            clearInterval(progressInterval);
+        }
+        
+        if (event.data == YT.PlayerState.ENDED) {
+            // Ensure 100% is submitted when video ends
+            submitProgress(100);
+        }
+    }
+
+    function checkProgress() {
+        if (player.getPlayerState() === YT.PlayerState.PLAYING && videoDuration > 0) {
+            const currentTime = player.getCurrentTime();
+            // Calculate progress in percentage (0-100)
+            let calculatedProgress = Math.floor((currentTime / videoDuration) * 100);
+
+            // Ensure progress only moves forward and updates only in 5% increments 
+            // to avoid spamming the backend.
+            const newProgressIncrement = Math.floor(calculatedProgress / 5) * 5; 
+            
+            if (newProgressIncrement > currentProgress) {
+                // If the new 5% block is reached, update the database
+                submitProgress(newProgressIncrement);
+                currentProgress = newProgressIncrement; // Update local tracker
+            }
+        }
+    }
+
+    // Function to send progress update to the Flask backend
+    function submitProgress(progressValue) {
+        if (progressValue > 100) progressValue = 100;
+
+        // Update the UI immediately to give feedback
+        document.getElementById('current-progress-display').innerText = `${progressValue}%`;
+        const manualSlider = document.getElementById('progress-range-{{ course.id }}');
+        const manualValue = document.getElementById('manual-progress-value');
+        if (manualSlider) manualSlider.value = progressValue;
+        if (manualValue) manualValue.innerText = `${progressValue}%`;
+        
+        // Send data to Flask
+        fetch(updateUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+            },
+            body: `progress=${progressValue}`
+        })
+        .then(response => {
+            console.log(`Progress submitted: ${progressValue}%`);
+        })
+        .catch(error => {
+            console.error('Error submitting progress:', error);
+            // Revert UI update if there was a network error
+            document.getElementById('current-progress-display').innerText = `${currentProgress}%`;
+        });
+    }
+
+    // Clear interval when navigating away
+    window.onbeforeunload = function() {
+        clearInterval(progressInterval);
+    };
+</script>
+{% endblock %}

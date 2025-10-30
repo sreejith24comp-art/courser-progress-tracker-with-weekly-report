@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+
+{% block title %}My Courses{% endblock %}
+
+{% block content %}
+<header class="mb-8 border-b-2 border-primary-purple pb-2">
+    <h1 class="text-4xl font-extrabold text-primary-purple uppercase tracking-wider">MY COURSES</h1>
+</header>
+
+<div class="space-y-6 max-h-[70vh] overflow-y-auto pr-2">
+    {% for course in courses %}
+    <div class="card p-6 flex flex-col lg:flex-row justify-between items-start lg:items-center">
+        <div class="flex-grow">
+            <div class="flex items-start space-x-4 mb-4">
+                <!-- Simple Placeholder Box (Figma reference) -->
+                <div class="bg-secondary-purple bg-opacity-10 h-20 w-20 rounded-lg flex-shrink-0 flex items-center justify-center text-4xl text-primary-purple font-bold">
+                    {{ course.name[0] }}
+                </div>
+                <div class="flex-grow">
+                    <h3 class="text-xl font-bold text-gray-800">Name: {{ course.name }}</h3>
+                    <p class="text-sm text-gray-600 mb-1">Description: {{ course.description }}</p>
+                    <p class="text-sm text-primary-purple font-medium">Duration: {{ course.duration }}</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Progress Ring (Small) and Actions -->
+        <div class="flex items-center justify-between w-full lg:w-auto lg:space-x-8 mt-4 lg:mt-0">
+            <!-- Progress Ring -->
+            <div class="relative flex items-center justify-center w-20 h-20 flex-shrink-0">
+                <svg width="80" height="80" viewBox="0 0 100 100">
+                    <circle stroke="#E5E7EB" stroke-width="8" fill="transparent" r="46" cx="50" cy="50"/>
+                    <circle
+                            stroke="#10B981"
+                            stroke-width="8"
+                            fill="transparent"
+                            r="46"
+                            cx="50"
+                            cy="50"
+                            style="
+                                stroke-dasharray: 289; /* 2 * PI * 46 */
+                                stroke-dashoffset: {{ (289 - (course.progress_percentage|float / 100 * 289))|int }};
+                                transform: rotate(-90deg);
+                                transform-origin: 50% 50%;
+                            "
+                    />
+                </svg>
+                <span class="absolute text-sm font-bold text-gray-800">{{ course.progress_percentage }}%</span>
+            </div>
+
+            <!-- Buttons -->
+            <div class="flex space-x-3 flex-shrink-0">
+                <!-- VIEW Button (Now links to the video page) -->
+                <a href="{{ url_for('course_video', course_id=course.id) }}"
+                   class="px-4 py-2 bg-accent-blue bg-opacity-20 text-accent-blue font-semibold rounded-lg hover:bg-accent-blue hover:text-white transition shadow-md inline-flex items-center justify-center">
+                    VIEW COURSE
+                </a>
+                
+                <!-- REMOVE Button -->
+                <form method="POST" action="{{ url_for('remove_course', course_id=course.id) }}" class="inline-block">
+                    <button type="submit" 
+                            class="px-4 py-2 bg-red-100 text-red-600 font-semibold rounded-lg hover:bg-red-200 transition shadow-md">
+                        REMOVE
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <p class="text-center text-gray-500 mt-10">You are not enrolled in any courses. Check the <a href="{{ url_for('courses') }}" class="text-primary-purple font-semibold hover:underline">Catalog</a> page!</p>
+    {% endfor %}
+</div>
+{% endblock %}
